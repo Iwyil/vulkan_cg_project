@@ -2,7 +2,7 @@
 #include <stdexcept>
 
 namespace app {
-int run(int argc, char **argv) {
+int main(int argc, char **argv) {
   throw std::runtime_error("Expected");
   return 0;
 }

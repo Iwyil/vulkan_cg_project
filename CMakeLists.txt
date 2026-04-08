@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.30)
 
-project(curve_fitting)
+project(vvulkan)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_EXTENSIONS ON)
@@ -26,11 +26,16 @@ FetchContent_MakeAvailable(Catch2)
 # FetchContent_MakeAvailable(backward)
 FetchContent_Declare(cpptrace GIT_REPOSITORY https://github.com/jeremy-rifkin/cpptrace.git GIT_TAG v1.0.4)
 FetchContent_MakeAvailable(cpptrace)
+# FetchContent_Declare(Volk GIT_REPOSITORY https://github.com/zeux/volk GIT_TAG 1.4.304)
+# FetchContent_MakeAvailable(Volk)
 
 set(CXX_SOURCES 
   src/defs.h
   src/app/app.h
   src/app/app.cpp
+  src/gpu/context.cpp
+  src/gpu/context.h
+  src/gpu/utils.h
   )
 
 set(CXX_INCLUDE_DIRS
@@ -48,6 +53,7 @@ set(LIBRARIES_TO_LINK
   cpptrace::cpptrace
   ${VULKAN_LIBRARIES}
   Vulkan::Vulkan
+  # Volk::Volk
   )
 
 set(EXECUTABLE_NAME vk)
@@ -77,6 +83,7 @@ target_link_libraries(${TEST_EXEC_NAME} PRIVATE Catch2::Catch2WithMain)
 target_include_directories(${TEST_EXEC_NAME} PUBLIC ${CXX_INCLUDE_DIRS})
 target_include_directories(${TEST_EXEC_NAME} PUBLIC ${SDL3_INCLUDE_DIRS})
 target_include_directories(${TEST_EXEC_NAME} PUBLIC ${Boost_INCLUDE_DIRS})
+target_include_directories(${EXECUTABLE_NAME} PUBLIC ${Vulkan_INCLUDE_DIRS})
 target_link_libraries(${TEST_EXEC_NAME} PUBLIC ${LIBRARIES_TO_LINK} quill::quill)
 target_compile_options(${TEST_EXEC_NAME} PUBLIC -Wall -Wextra)
 if(ENABLE_ADDRESS_SANITIZER)

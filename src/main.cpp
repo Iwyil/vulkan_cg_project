@@ -30,7 +30,7 @@ int main(int argc, char **argv) {
     LOG_ERROR(g_logger, "This is a log error example {}", 7);
     LOG_CRITICAL(g_logger, "This is a log critical example {}", 118);
     g_logger->flush_log();
-    return app::run(argc, argv);
+    return app::main(argc, argv);
   }
   CPPTRACE_CATCH(const std::exception &e) {
     fmt::println("Exception: {}", e.what());

@@ -36,6 +36,8 @@ set(CXX_SOURCES
   src/gpu/context.cpp
   src/gpu/context.h
   src/gpu/utils.h
+  src/utils/error_utils.h
+  src/utils/error_utils.cpp
   )
 
 set(CXX_INCLUDE_DIRS

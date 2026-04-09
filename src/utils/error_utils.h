@@ -1,5 +1,6 @@
 #pragma once
-#include <cstddef>
+#include "cpptrace/cpptrace.hpp"
+#include <stacktrace>
 #include <stdexcept>
 #include <string>
 #include <vulkan/vulkan.h>
@@ -9,8 +10,8 @@
 
 class ErrorHandlerVulkan {
     public:
-    void set_logger(std::string logger_name) {
-        logger = quill::Frontend::get_logger(logger_name);
+    ErrorHandlerVulkan(std::string message, bool continue_on_error) : error_message{message}, continue_on_error(continue_on_error){
+        logger = quill::Frontend::get_logger("root");
     }
 
     void handler(VkResult error) const {
@@ -19,15 +20,11 @@ class ErrorHandlerVulkan {
         } else {
             LOG_ERROR(logger, "Vulkan error: {}; VkResult code: {} - {}", error_message, static_cast<int>(error), string_VkResult(error));
         }
+        //LOG_INFO(logger, "{}", std::to_string(std::stacktrace::current()));
+        cpptrace::generate_trace().print();
         if(!continue_on_error) {
             throw std::runtime_error("Vulkan error");
         }
-    }
-
-    ErrorHandlerVulkan& operator()(std::string message="", bool continue_on_error=true){
-        this->continue_on_error = continue_on_error;
-        this->error_message = message;
-        return *this;
     }
 
     private:
@@ -36,7 +33,25 @@ class ErrorHandlerVulkan {
         bool continue_on_error = true;
 };
 
-extern ErrorHandlerVulkan chkVk;
+inline ErrorHandlerVulkan chkVk(std::string error_message, bool continue_on_error) {
+    return ErrorHandlerVulkan(error_message, continue_on_error);
+}
+
+inline ErrorHandlerVulkan cvk(std::string error_message, bool continue_on_error) {
+    return chkVk(error_message, continue_on_error);
+}
+
+inline ErrorHandlerVulkan cvk(bool continue_on_error) {
+    return cvk("", continue_on_error);
+}
+
+inline ErrorHandlerVulkan cvk(std::string error_message) {
+    return cvk(error_message, true);
+}
+
+inline ErrorHandlerVulkan cvk() {
+    return cvk("", true);
+}
 
 inline VkResult operator|(const VkResult result, const ErrorHandlerVulkan &handler){
     if(result != VK_SUCCESS)

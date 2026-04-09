@@ -23,13 +23,11 @@ TEST_CASE("Vulakn Handlers", "[test]") {
       quill::Frontend::create_or_get_logger("root", std::move(console_sink));
   logger->set_log_level(quill::LogLevel::TraceL3);
 
-  chkVk.set_logger("root");
-
-  REQUIRE_NOTHROW(hypothetical_vk_function(VK_SUCCESS) | chkVk("No Vulkan Error")
+  REQUIRE_NOTHROW(hypothetical_vk_function(VK_SUCCESS) | cvk()
     );
-  REQUIRE_NOTHROW(hypothetical_vk_function(VK_NOT_READY) | chkVk("Test Error - should only log")
+  REQUIRE_NOTHROW(hypothetical_vk_function(VK_NOT_READY) | cvk("Test Error - should only log")
     );
   REQUIRE_THROWS(
-    hypothetical_vk_function(VK_TIMEOUT) | chkVk("Test Error - should log and throw", false)
+    hypothetical_vk_function(VK_TIMEOUT) | cvk("Test Error - should log and throw", false)
     );
 }

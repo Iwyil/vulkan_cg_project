@@ -26,8 +26,8 @@ FetchContent_MakeAvailable(Catch2)
 # FetchContent_MakeAvailable(backward)
 FetchContent_Declare(cpptrace GIT_REPOSITORY https://github.com/jeremy-rifkin/cpptrace.git GIT_TAG v1.0.4)
 FetchContent_MakeAvailable(cpptrace)
-# FetchContent_Declare(Volk GIT_REPOSITORY https://github.com/zeux/volk GIT_TAG 1.4.304)
-# FetchContent_MakeAvailable(Volk)
+FetchContent_Declare(volk GIT_REPOSITORY https://github.com/zeux/volk GIT_TAG 1.4.304)
+FetchContent_MakeAvailable(volk)
 
 set(CXX_SOURCES 
   src/defs.h
@@ -55,7 +55,8 @@ set(LIBRARIES_TO_LINK
   cpptrace::cpptrace
   ${VULKAN_LIBRARIES}
   Vulkan::Vulkan
-  # Volk::Volk
+  volk::volk
+  # stdc++_libbacktrace
   )
 
 set(EXECUTABLE_NAME vk)
@@ -65,7 +66,7 @@ target_include_directories(${EXECUTABLE_NAME} PUBLIC ${SDL3_INCLUDE_DIRS})
 target_include_directories(${EXECUTABLE_NAME} PUBLIC ${Boost_INCLUDE_DIRS})
 target_include_directories(${EXECUTABLE_NAME} PUBLIC ${Vulkan_INCLUDE_DIRS})
 target_link_libraries(${EXECUTABLE_NAME} PUBLIC ${LIBRARIES_TO_LINK} quill::quill)
-target_compile_options(${EXECUTABLE_NAME} PUBLIC -Wall -Wextra)
+target_compile_options(${EXECUTABLE_NAME} PUBLIC -Wall -Wextra -Wno-missing-designated-field-initializers)
 if(ENABLE_ADDRESS_SANITIZER)
   target_compile_options(${EXECUTABLE_NAME} PRIVATE -fsanitize=address)
   target_link_options(${EXECUTABLE_NAME} PRIVATE -fsanitize=address)
@@ -87,7 +88,7 @@ target_include_directories(${TEST_EXEC_NAME} PUBLIC ${SDL3_INCLUDE_DIRS})
 target_include_directories(${TEST_EXEC_NAME} PUBLIC ${Boost_INCLUDE_DIRS})
 target_include_directories(${EXECUTABLE_NAME} PUBLIC ${Vulkan_INCLUDE_DIRS})
 target_link_libraries(${TEST_EXEC_NAME} PUBLIC ${LIBRARIES_TO_LINK} quill::quill)
-target_compile_options(${TEST_EXEC_NAME} PUBLIC -Wall -Wextra)
+target_compile_options(${TEST_EXEC_NAME} PUBLIC -Wall -Wextra -Wno-missing-designated-field-initializers)
 if(ENABLE_ADDRESS_SANITIZER)
   target_compile_options(${TEST_EXEC_NAME} PRIVATE -fsanitize=address)
   target_link_options(${TEST_EXEC_NAME} PRIVATE -fsanitize=address)

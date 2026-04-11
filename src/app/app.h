@@ -12,6 +12,6 @@ public:
 
 private:
   std::vector<SDL_Window *> _windows;
-  std::unique_ptr<Context> _gpu_context;
+  std::unique_ptr<GPU::Context> _gpu_context;
 };
 } // namespace app

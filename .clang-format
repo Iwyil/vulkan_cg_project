@@ -1,0 +1,10 @@
+# vim: noautoindent nosmarttab ft=yaml
+
+BasedOnStyle: LLVM
+IndentWidth: 4
+#LineEnding: LF
+UseCRLF: false
+ColumnLimit: 100
+BinPackParameters: false
+BinPackArguments: false
+AllowAllArgumentsOnNextLine: true

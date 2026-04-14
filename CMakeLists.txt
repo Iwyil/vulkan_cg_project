@@ -28,9 +28,14 @@ FetchContent_Declare(cpptrace GIT_REPOSITORY https://github.com/jeremy-rifkin/cp
 FetchContent_MakeAvailable(cpptrace)
 FetchContent_Declare(volk GIT_REPOSITORY https://github.com/zeux/volk GIT_TAG 1.4.304)
 FetchContent_MakeAvailable(volk)
+FetchContent_Declare(VMA GIT_REPOSITORY https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator)
+FetchContent_MakeAvailable(VMA)
 
 FetchContent_Declare(entt GIT_REPOSITORY https://github.com/skypjack/entt GIT_TAG v3.16.0)
 FetchContent_MakeAvailable(entt)
+
+FetchContent_Declare(sol2 GIT_REPOSITORY https://github.com/ThePhD/sol2 GIT_TAG develop)
+FetchContent_MakeAvailable(sol2)
 
 set(CXX_SOURCES 
   src/defs.h
@@ -52,7 +57,8 @@ set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g3 -ggdb3")
 set(DIRECTORIES_TO_INCLUDE
   ${SDL3_INCLUDE_DIRS}
   ${Boost_INCLUDE_DIRS}
-  ${Vulkan_INCLUDE_DIRS}
+  #${Vulkan_INCLUDE_DIRS}
+  Vulkan::Headers
 )
 
 set(LIBRARIES_TO_LINK
@@ -63,12 +69,14 @@ set(LIBRARIES_TO_LINK
   ${Boost_LIBRARY_DIRS}
   # Backward::Interface
   cpptrace::cpptrace
-  ${VULKAN_LIBRARIES}
-  Vulkan::Vulkan
+  #${VULKAN_LIBRARIES}
+  #Vulkan::Vulkan  # We are using Volk
   volk::volk
   # stdc++_libbacktrace
   EnTT::EnTT
-  )
+  sol2::sol2
+  GPUOpen::VulkanMemoryAllocator
+)
 
 set(EXECUTABLE_NAME vk)
 add_executable(${EXECUTABLE_NAME} ${CXX_SOURCES} src/main.cpp)
@@ -76,7 +84,7 @@ target_include_directories(${EXECUTABLE_NAME} PUBLIC ${CXX_INCLUDE_DIRS})
 target_include_directories(${EXECUTABLE_NAME} PUBLIC ${DIRECTORIES_TO_INCLUDE})
 
 target_link_libraries(${EXECUTABLE_NAME} PUBLIC ${LIBRARIES_TO_LINK} )
-target_compile_options(${EXECUTABLE_NAME} PUBLIC -Wall -Wextra -Wno-missing-designated-field-initializers)
+target_compile_options(${EXECUTABLE_NAME} PUBLIC -Wall -Wextra -Wno-missing-designated-field-initializers -Wno-nullability-completeness)
 if(ENABLE_ADDRESS_SANITIZER)
   target_compile_options(${EXECUTABLE_NAME} PRIVATE -fsanitize=address)
   target_link_options(${EXECUTABLE_NAME} PRIVATE -fsanitize=address)
@@ -96,7 +104,7 @@ target_link_libraries(${TEST_EXEC_NAME} PRIVATE Catch2::Catch2WithMain)
 target_include_directories(${TEST_EXEC_NAME} PUBLIC ${CXX_INCLUDE_DIRS})
 target_include_directories(${TEST_EXEC_NAME} PUBLIC ${DIRECTORIES_TO_INCLUDE})
 target_link_libraries(${TEST_EXEC_NAME} PUBLIC ${LIBRARIES_TO_LINK})
-target_compile_options(${TEST_EXEC_NAME} PUBLIC -Wall -Wextra -Wno-missing-designated-field-initializers)
+target_compile_options(${TEST_EXEC_NAME} PUBLIC -Wall -Wextra -Wno-missing-designated-field-initializers -Wno-nullability-completeness)
 if(ENABLE_ADDRESS_SANITIZER)
   target_compile_options(${TEST_EXEC_NAME} PRIVATE -fsanitize=address)
   target_link_options(${TEST_EXEC_NAME} PRIVATE -fsanitize=address)

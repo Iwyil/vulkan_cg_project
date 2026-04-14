@@ -16,6 +16,7 @@ int main(int argc, char **argv) {
     volkInitialize() | cvk();
 
     GPU::Context gpu_context{};
+    gpu_context.create_device();
 
     SDL_Quit();
     return 0;

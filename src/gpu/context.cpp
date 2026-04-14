@@ -7,6 +7,9 @@
 #include <string>
 #include <vulkan/vulkan_core.h>
 
+#define VMA_IMPLEMENTATION
+#include "vk_mem_alloc.h"
+
 PFN_vkDebugUtilsMessengerCallbackEXT debug;
 static VkBool32 debug_message_callback(VkDebugUtilsMessageSeverityFlagBitsEXT message_severity,
                                        VkDebugUtilsMessageTypeFlagsEXT message_types,
@@ -35,6 +38,7 @@ static VkBool32 debug_message_callback(VkDebugUtilsMessageSeverityFlagBitsEXT me
     } else {
         LOG_ERROR(logger, "Received UNKNOWN SEVERITY Vulkan debug message - BUG!");
     }
+    return VK_FALSE;
 }
 
 GPU::Context::Context() {
@@ -44,7 +48,7 @@ GPU::Context::Context() {
     csc.set_stream("stderr");
     auto console_sink = quill::Frontend::create_or_get_sink<quill::ConsoleSink>("sink_id_1", csc);
     _vulkan_logger =
-        quill::Frontend::create_or_get_logger("Vulkan Layers", std::move(console_sink));
+        quill::Frontend::create_or_get_logger("Vulkan Layers/Instance", std::move(console_sink));
     _vulkan_logger->set_log_level(quill::LogLevel::TraceL3);
 
     VkApplicationInfo app_info{.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
@@ -102,6 +106,131 @@ GPU::Context::Context() {
 }
 
 GPU::Context::~Context() {
+    _allocator.reset();
+    _device.reset();
+    LOG_TRACE_L3(_vulkan_logger, "Destructor: ~Context()");
+    _vulkan_logger->flush_log();
+    for( auto logger : quill::Frontend::get_all_loggers()) { logger->flush_log(); }
     vkDestroyDebugUtilsMessengerEXT(_instance, _debug_messenger, nullptr);
-    vkDestroyInstance(_instance, NULL);
+    vkDestroyInstance(_instance, nullptr);
 }
+
+void GPU::Context::create_device() {
+    _device = std::make_unique<GPU::Device>(_instance);
+    _allocator = std::make_unique<GPU::Allocator>(*_device);
+}
+GPU::Device::Device(VkInstance instance) : _instance(instance) {
+    quill::ConsoleSinkConfig csc;
+    csc.set_colour_mode(quill::ConsoleSinkConfig::ColourMode::Always);
+    csc.set_stream("stderr");
+    auto console_sink = quill::Frontend::create_or_get_sink<quill::ConsoleSink>("sink_id_1", csc);
+    _vulkan_logger =
+        quill::Frontend::create_or_get_logger("Vulkan Device", std::move(console_sink));
+    _vulkan_logger->set_log_level(quill::LogLevel::TraceL3);
+
+    // Physical Device
+    u32 device_count{0};
+    vkEnumeratePhysicalDevices(_instance, &device_count, nullptr) | cvk(false);
+    _physical_devices.resize(device_count, VK_NULL_HANDLE);
+    vkEnumeratePhysicalDevices(_instance, &device_count, _physical_devices.data()) | cvk(false);
+    // TODO: query end check devices and select the correct one based on something
+    // or take the device number from the command line as done in:
+    // https://www.howtovulkan.com/#device-selection
+    _physical_device_index = 0;
+    VkPhysicalDeviceProperties2 device_properties = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+    vkGetPhysicalDeviceProperties2(_physical_devices[_physical_device_index], &device_properties);
+    LOG_INFO(_vulkan_logger,
+             "Selecting Vulkan Physical Device: {}; API version: {}",
+             device_properties.properties.deviceName,
+             device_properties.properties.apiVersion);
+    // TODO: print available device and properties just for curiosity (LOG_TRACE_L1 or LOG_DEBUG
+    // maybe)
+
+    // Queue Family
+    u32 queue_family_count{0};
+    vkGetPhysicalDeviceQueueFamilyProperties(
+        _physical_devices[_physical_device_index], &queue_family_count, nullptr);
+    std::vector<VkQueueFamilyProperties> queue_families{queue_family_count};
+    vkGetPhysicalDeviceQueueFamilyProperties(
+        _physical_devices[_physical_device_index], &queue_family_count, queue_families.data());
+    _queue_family_index = 0;
+    for (usize i = 0; i < queue_family_count; i++) {
+        if (queue_families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) {
+            _queue_family_index = i;
+            break;
+        }
+    }
+    if ((queue_families[_queue_family_index].queueFlags & VK_QUEUE_GRAPHICS_BIT) == 0) {
+        LOG_CRITICAL(_vulkan_logger,
+                     "NO Vulkan queue was found with VK_QUEUE_GRAPHICS_BIT was found");
+        throw std::runtime_error("No suitable vulkan queue found");
+    }
+    bool presentation_support = SDL_Vulkan_GetPresentationSupport(
+        _instance, _physical_devices[_physical_device_index], _queue_family_index);
+    if (!presentation_support) {
+        LOG_CRITICAL(_vulkan_logger, "The selected vulkan queue does not support presentation");
+        throw std::runtime_error("Selected vulkan graphics queue does not support presentation");
+    }
+
+    // Logica Device
+    const float queue_priorities{1.0f};
+    VkDeviceQueueCreateInfo queue_info{.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+                                       .queueFamilyIndex = _queue_family_index,
+                                       .queueCount = 1,
+                                       .pQueuePriorities = &queue_priorities};
+
+    const std::vector<char const *> device_extensions{VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+    VkPhysicalDeviceVulkan12Features enabled_vk_12_features{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+        .descriptorIndexing = true,
+        .shaderSampledImageArrayNonUniformIndexing = true,
+        .descriptorBindingVariableDescriptorCount = true,
+        .runtimeDescriptorArray = true,
+        .bufferDeviceAddress = true};
+    VkPhysicalDeviceVulkan13Features enabled_vk_13_features{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
+        .pNext = &enabled_vk_12_features,
+        .synchronization2 = true,
+        .dynamicRendering = true,
+    };
+    VkPhysicalDeviceFeatures enabled_vk_10_features{
+        .samplerAnisotropy = VK_TRUE,
+    };
+
+    VkDeviceCreateInfo device_info{.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
+                                   .pNext = &enabled_vk_13_features,
+                                   .queueCreateInfoCount = 1,
+                                   .pQueueCreateInfos = &queue_info,
+                                   .enabledExtensionCount =
+                                       static_cast<u32>(device_extensions.size()),
+                                   .ppEnabledExtensionNames = device_extensions.data(),
+                                   .pEnabledFeatures = &enabled_vk_10_features};
+    vkCreateDevice(_physical_devices[_physical_device_index], &device_info, nullptr, &_device) |
+        cvk(false);
+
+    // Set queue handle
+    vkGetDeviceQueue(_device, _queue_family_index, 0, &_queue);
+}
+
+GPU::Device::~Device() {
+    LOG_TRACE_L3(_vulkan_logger, "Destructor: ~Device()");
+    vkDestroyDevice(_device, nullptr);
+}
+
+VkQueue GPU::Device::get_queue() { return _queue; }
+
+GPU::Allocator::Allocator(GPU::Device &device) {
+    VmaVulkanFunctions vk_functions{.vkGetInstanceProcAddr = vkGetInstanceProcAddr,
+                                    .vkGetDeviceProcAddr = vkGetDeviceProcAddr,
+                                    .vkCreateImage = vkCreateImage};
+    VmaAllocatorCreateInfo allocator_info{.flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT,
+                                          .physicalDevice = device.get_physical_device(),
+                                          .device = device.get_device(),
+                                          .pVulkanFunctions = &vk_functions,
+                                          .instance = device.get_instance(),
+                                          .vulkanApiVersion = VK_API_VERSION_1_3};
+    vmaCreateAllocator(&allocator_info, &_allocator);
+}
+GPU::Allocator::~Allocator() {     LOG_TRACE_L3(quill::Frontend::get_logger("Vulkan Layers/Instance"), "Destructor: ~Allocator()");
+vmaDestroyAllocator(_allocator); }

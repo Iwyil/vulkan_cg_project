@@ -16,6 +16,8 @@ class Context {
   public:
     Context();
     ~Context();
+    VkInstance get_instance() const {return _instance;}
+    void create_vulkan_surface_window(SDL_Window *window);
 
   public:
     void create_device();
@@ -26,6 +28,7 @@ class Context {
     VkDebugUtilsMessengerEXT _debug_messenger;
     std::unique_ptr<Device> _device;
     std::unique_ptr<Allocator> _allocator;
+    std::vector<VkSurfaceKHR> _surfaces;
 };
 
 class Device {

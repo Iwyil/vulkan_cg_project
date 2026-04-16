@@ -44,6 +44,7 @@ set(CXX_SOURCES
   src/gpu/context.cpp
   src/gpu/context.h
   src/gpu/utils.h
+  src/system/window.h
   src/utils/error_utils.h
   src/utils/error_utils.cpp
   )

@@ -106,11 +106,16 @@ GPU::Context::Context() {
 }
 
 GPU::Context::~Context() {
+    for(auto surface : _surfaces) {
+        SDL_Vulkan_DestroySurface(_instance, surface, nullptr);
+    }
     _allocator.reset();
     _device.reset();
     LOG_TRACE_L3(_vulkan_logger, "Destructor: ~Context()");
     _vulkan_logger->flush_log();
-    for( auto logger : quill::Frontend::get_all_loggers()) { logger->flush_log(); }
+    for (auto logger : quill::Frontend::get_all_loggers()) {
+        logger->flush_log();
+    }
     vkDestroyDebugUtilsMessengerEXT(_instance, _debug_messenger, nullptr);
     vkDestroyInstance(_instance, nullptr);
 }
@@ -119,6 +124,15 @@ void GPU::Context::create_device() {
     _device = std::make_unique<GPU::Device>(_instance);
     _allocator = std::make_unique<GPU::Allocator>(*_device);
 }
+
+void GPU::Context::create_vulkan_surface_window(SDL_Window* window) {
+    VkSurfaceKHR surface;
+    LOG_TRACE_L3(quill::Frontend::get_logger("root"), "window = {}", (void*)window);
+    quill::Frontend::get_logger("root")->flush_log();
+    SDL_Vulkan_CreateSurface(window, _instance, nullptr, &surface) | csdl();
+    _surfaces.emplace_back(surface);
+}
+
 GPU::Device::Device(VkInstance instance) : _instance(instance) {
     quill::ConsoleSinkConfig csc;
     csc.set_colour_mode(quill::ConsoleSinkConfig::ColourMode::Always);
@@ -232,5 +246,7 @@ GPU::Allocator::Allocator(GPU::Device &device) {
                                           .vulkanApiVersion = VK_API_VERSION_1_3};
     vmaCreateAllocator(&allocator_info, &_allocator);
 }
-GPU::Allocator::~Allocator() {     LOG_TRACE_L3(quill::Frontend::get_logger("Vulkan Layers/Instance"), "Destructor: ~Allocator()");
-vmaDestroyAllocator(_allocator); }
+GPU::Allocator::~Allocator() {
+    LOG_TRACE_L3(quill::Frontend::get_logger("Vulkan Layers/Instance"), "Destructor: ~Allocator()");
+    vmaDestroyAllocator(_allocator);
+}
